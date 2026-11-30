@@ -1,0 +1,204 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'nurbasit.46@guru.smp.belajar.id';
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- Domain Validation Helpers ---
+    function isValidSubjectId(subjectId) {
+      return subjectId in [
+        'bahasa-indonesia',
+        'pai',
+        'matematika',
+        'pend-pancasila',
+        'bahasa-inggris',
+        'ips',
+        'ipa'
+      ];
+    }
+
+    function isValidGrade(grade) {
+      return grade in ['7', '8', '9'];
+    }
+
+    function isValidDriveUrl(url) {
+      return url is string &&
+        url.size() <= 500 &&
+        url.matches('^(|https://(drive|docs)\\.google\\.com/.*)$');
+    }
+
+    function isValidAnswerKey(data) {
+      return data.keys().hasAll([
+          'subjectId',
+          'subjectName',
+          'grade',
+          'driveUrl',
+          'isOpen',
+          'note',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'subjectId',
+          'subjectName',
+          'grade',
+          'driveUrl',
+          'isOpen',
+          'note',
+          'updatedByUid',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.subjectId is string &&
+        data.subjectId.size() >= 2 &&
+        data.subjectId.size() <= 40 &&
+        isValidSubjectId(data.subjectId) &&
+        data.subjectName is string &&
+        data.subjectName.size() >= 2 &&
+        data.subjectName.size() <= 60 &&
+        data.grade is string &&
+        data.grade.size() == 1 &&
+        isValidGrade(data.grade) &&
+        isValidDriveUrl(data.driveUrl) &&
+        data.isOpen is bool &&
+        (!data.isOpen || data.driveUrl.size() > 0) &&
+        data.note is string &&
+        data.note.size() <= 160 &&
+        data.updatedByUid is string &&
+        data.updatedByUid.size() >= 1 &&
+        data.updatedByUid.size() <= 128 &&
+        data.updatedByUid == request.auth.uid &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAdminUser(data, adminId) {
+      return data.keys().hasAll([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'addedByUid',
+          'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'email',
+          'displayName',
+          'role',
+          'addedByUid',
+          'createdAt'
+        ]) &&
+        data.uid is string &&
+        data.uid.size() >= 1 &&
+        data.uid.size() <= 128 &&
+        data.uid == adminId &&
+        data.email is string &&
+        data.email.size() >= 3 &&
+        data.email.size() <= 160 &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 100 &&
+        data.role == 'admin' &&
+        data.addedByUid is string &&
+        data.addedByUid.size() >= 1 &&
+        data.addedByUid.size() <= 128 &&
+        data.addedByUid == request.auth.uid &&
+        data.createdAt is timestamp;
+    }
+
+    // --- Collection: answerKeys ---
+    match /answerKeys/{keyId} {
+      allow get: if isValidId(keyId) && (resource == null || isValidGrade(resource.data.grade));
+      allow list: if isValidGrade(resource.data.grade);
+
+      allow create: if isAdmin() &&
+        isValidId(keyId) &&
+        isValidAnswerKey(incoming()) &&
+        keyId == (incoming().grade + '-' + incoming().subjectId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        isValidId(keyId) &&
+        isValidAnswerKey(incoming()) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'driveUrl',
+          'isOpen',
+          'note',
+          'updatedByUid',
+          'updatedAt'
+        ]) &&
+        incoming().subjectId == existing().subjectId &&
+        incoming().subjectName == existing().subjectName &&
+        incoming().grade == existing().grade &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if isAdmin() && isValidId(keyId);
+    }
+
+    // --- Collection: admins ---
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+
+      allow update: if isBootstrappedAdmin() &&
+        isValidId(adminId) &&
+        isValidAdminUser(incoming(), adminId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email']) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().addedByUid == existing().addedByUid &&
+        incoming().createdAt == existing().createdAt;
+
+      allow delete: if isBootstrappedAdmin() && isValidId(adminId);
+    }
+  }
+}

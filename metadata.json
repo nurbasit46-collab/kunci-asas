@@ -1,0 +1,6 @@
+{
+  "name": "Kunci Jawaban ASAS SMPN 1 Sukowono",
+  "description": "Portal pengisian link Google Form kunci jawaban ASAS SMPN 1 Sukowono untuk mata pelajaran Bahasa Indonesia, PAI, Matematika, Pend. Pancasila, Bahasa Inggris, IPS, dan IPA kelas 7, 8, dan 9.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

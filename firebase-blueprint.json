@@ -1,0 +1,142 @@
+{
+  "entities": {
+    "AnswerKey": {
+      "title": "AnswerKey",
+      "description": "Tautan Google Drive kunci jawaban ASAS SMPN 1 Sukowono per mata pelajaran dan jenjang kelas.",
+      "type": "object",
+      "properties": {
+        "subjectId": {
+          "type": "string",
+          "description": "Identifier unik mata pelajaran.",
+          "enum": [
+            "bahasa-indonesia",
+            "pai",
+            "matematika",
+            "pend-pancasila",
+            "bahasa-inggris",
+            "ips",
+            "ipa"
+          ],
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[a-z-]+$"
+        },
+        "subjectName": {
+          "type": "string",
+          "description": "Nama tampilan mata pelajaran.",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "grade": {
+          "type": "string",
+          "description": "Jenjang kelas SMP (7, 8, atau 9).",
+          "enum": ["7", "8", "9"],
+          "minLength": 1,
+          "maxLength": 1
+        },
+        "driveUrl": {
+          "type": "string",
+          "description": "URL tautan Google Drive kunci jawaban. Kosong jika belum tersedia.",
+          "maxLength": 500,
+          "pattern": "^(|https://(drive|docs)\\.google\\.com/.*)$"
+        },
+        "isOpen": {
+          "type": "boolean",
+          "description": "Status apakah tautan sudah dibuka untuk siswa."
+        },
+        "note": {
+          "type": "string",
+          "description": "Catatan singkat tambahan untuk siswa.",
+          "maxLength": 160
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "UID admin yang terakhir memperbarui data.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembuatan dokumen (server timestamp)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu pembaruan terakhir dokumen (server timestamp)."
+        }
+      },
+      "required": [
+        "subjectId",
+        "subjectName",
+        "grade",
+        "driveUrl",
+        "isOpen",
+        "note",
+        "updatedByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Daftar admin terotorisasi yang dapat mengelola tautan kunci jawaban.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID admin.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Alamat email Google admin.",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Nama tampilan admin.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "description": "Peran pengguna.",
+          "enum": ["admin"]
+        },
+        "addedByUid": {
+          "type": "string",
+          "description": "UID admin yang menambahkan pengguna ini.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Waktu penambahan admin (server timestamp)."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "role",
+        "addedByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/answerKeys/{keyId}": {
+      "schema": { "$ref": "#/entities/AnswerKey" },
+      "description": "Koleksi publik berisi tautan Google Drive kunci jawaban ASAS SMPN 1 Sukowono yang dibaca siswa secara real-time dan dikelola oleh admin."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Koleksi terbatas berisi data admin yang memiliki hak tulis terhadap koleksi answerKeys."
+    }
+  }
+}
